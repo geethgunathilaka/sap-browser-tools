@@ -5,6 +5,8 @@ It runs **outside SAP**: nothing is installed or configured in SAP, and the tool
 password or connection of its own. It only works inside a browser tab where the user is already signed
 in to SAP, so it can only see and do what that user's own SAP authorisations allow.
 
+<img src="docs/popup.png" alt="The extension popup: feature switches for the scanner, user ID stamp and billing PDF mailer, and the Download ticked documents button" width="420">
+
 ## Features (each can be switched on or off in the popup)
 
 1. **Scanner**: clicking **Upload** in an SAP Attachments section or dialog starts the scanner (through
