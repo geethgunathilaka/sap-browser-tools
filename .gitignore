@@ -1,0 +1,6 @@
+scan-token.txt
+updater-token.txt
+dist/
+vendor/
+config.json
+*.log

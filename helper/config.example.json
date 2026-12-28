@@ -1,0 +1,17 @@
+{
+  "port": 8765,
+  "token": "CHANGE-ME",
+  "naps2Path": "C:\\Program Files\\NAPS2\\NAPS2.Console.exe",
+  "driver": "wia",
+  "dpi": 200,
+  "bitdepth": "gray",
+  "source": "feeder",
+  "deviceName": "",
+  "timeoutSeconds": 120,
+  "extraArgs": [],
+  "updateRepo": "",
+  "updatePath": "",
+  "updateBranch": "main",
+  "updateToken": "",
+  "updateEveryMinutes": 60
+}
