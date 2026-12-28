@@ -66,4 +66,4 @@ read-only GitHub token. The helper then checks hourly and updates itself and the
   adjusting for your system.
 - The helper launcher uses VBScript, which Microsoft plans to remove from a future Windows version.
 
-Author: Geeth Gunathilaka
+Author: Geeth Gunathilaka. Released under the MIT License (see `LICENSE`).
