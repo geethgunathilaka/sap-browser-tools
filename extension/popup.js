@@ -104,7 +104,7 @@ window.addEventListener('unhandledrejection', (e) => say('Error: ' + ((e.reason 
 window.addEventListener('error', (e) => say('Error: ' + e.message, true));
 
 // ---- feature switches ----
-const DEF = { scan: true, stamp: true, mailer: true };
+const DEF = { scan: true, stamp: true, mailer: true, returns: true };
 $('ver').textContent = chrome.runtime.getManifest().version;
 chrome.storage.local.get('features', ({ features }) => {
   const f = Object.assign({}, DEF, features || {});

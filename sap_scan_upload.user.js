@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SAP S/4HANA – scan & attach, and stamp who saved
 // @namespace    factory-it
-// @version      0.6.0
+// @version      0.6.1
 // @description  Click Upload -> scan with the local helper -> attach the PDF. On Save, stamp user|computer|time in the Reference.
 // @updateURL    http://127.0.0.1:8765/userscript.user.js
 // @downloadURL  http://127.0.0.1:8765/userscript.user.js
@@ -18,11 +18,13 @@
 (function () {
   'use strict';
   // Feature switches, set in the extension popup (all on unless turned off there).
-  const FEATURES = { scan: true, stamp: true };
+  const FEATURES = { scan: true, stamp: true, returns: true };
+  // The return filler runs in the page's own world and cannot read extension storage: tell it via <html>.
+  const shareSwitches = () => { try { document.documentElement.setAttribute('data-sap-tools-returns', FEATURES.returns ? 'on' : 'off'); } catch (e) {} };
   try {
     if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) {
-      chrome.storage.local.get('features', (r) => Object.assign(FEATURES, (r && r.features) || {}));
-      chrome.storage.onChanged.addListener((c) => { if (c.features) Object.assign(FEATURES, c.features.newValue || {}); });
+      chrome.storage.local.get('features', (r) => { Object.assign(FEATURES, (r && r.features) || {}); shareSwitches(); });
+      chrome.storage.onChanged.addListener((c) => { if (c.features) { Object.assign(FEATURES, c.features.newValue || {}); shareSwitches(); } });
     }
   } catch (e) {}
 

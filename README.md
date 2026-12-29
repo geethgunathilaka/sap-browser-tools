@@ -14,7 +14,13 @@ in to SAP, so it can only see and do what that user's own SAP authorisations all
 2. **User ID stamp**: on **Save**, an empty reference field is filled with
    `windows-user|computer|yyMMddHHmm`, so documents saved under a shared SAP user can still be traced to
    a person and a PC. Fields that already hold a value are left alone.
-3. **Billing PDF mailer**: in *Manage Billing Documents*, tick invoices or credit notes and press
+3. **Return filler**: in *Manage Customer Returns*, with a return in Edit mode on the Items tab, a
+   **Fill return items** button fills only the blank item fields (return reason, follow-up activity,
+   refund, product received, storage location, inspection code). The Inspection Code follows the item's
+   Storage Location, and changing the Location while editing updates it. It never changes Batch and never
+   saves, releases or posts. The values are company-specific: edit the `VALUES` list and
+   `INSPECTION_BY_LOCATION` at the top of `extension/filler.js` for your own SAP setup.
+4. **Billing PDF mailer**: in *Manage Billing Documents*, tick invoices or credit notes and press
    **Download ticked documents**. The PDFs (the same ones as *Output > Open File*) are saved to one folder
    in Downloads, named by document number. **Open email with PDFs attached** then opens an Outlook on the
    web draft with the PDFs attached. The subject shows the customer and document type, and To is the
@@ -25,7 +31,7 @@ in to SAP, so it can only see and do what that user's own SAP authorisations all
 
 | Path | What it is |
 |---|---|
-| `extension/` | Manifest V3 extension: popup with the switches, the page script, and the mailer |
+| `extension/` | Manifest V3 extension: popup with the switches, the page script, the return filler (`filler.js`) and the mailer |
 | `sap_scan_upload.user.js` | The page script (scanner + stamp). Also works as a Tampermonkey userscript |
 | `helper/helper.ps1` | Local helper on `127.0.0.1:8765` (PowerShell): runs NAPS2, reports the Windows user and computer |
 | `install.ps1` | Per-user installer: NAPS2, helper, start at sign-in, restart check, extension folder |

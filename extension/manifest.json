@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "SAP Browser Tools",
-  "description": "Helper for SAP S/4HANA Cloud in Chrome: scan into SAP attachments, stamp user|computer|time on Save, and email ticked billing document PDFs through Outlook on the web. Each feature can be switched off. Runs only inside the signed-in user's browser.",
-  "version": "0.6.3",
+  "description": "Helper for SAP S/4HANA Cloud in Chrome: scan into SAP attachments, stamp user|computer|time on Save, fill blank customer return items, and email ticked billing document PDFs through Outlook on the web. Each feature can be switched off. Runs only inside the signed-in user's browser.",
+  "version": "0.7.0",
   "action": {
     "default_title": "SAP Browser Tools",
     "default_popup": "popup.html",
@@ -42,6 +42,17 @@
       ],
       "all_frames": true,
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.s4hana.cloud.sap/*",
+        "https://*.s4hana.ondemand.com/*"
+      ],
+      "js": [
+        "filler.js"
+      ],
+      "run_at": "document_idle",
+      "world": "MAIN"
     }
   ],
   "author": "Geeth Gunathilaka",

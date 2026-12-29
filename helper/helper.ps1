@@ -53,7 +53,7 @@ function Update-ExtensionFiles([string]$userscript) {
       Log "Extension icon icon$n.png added."
     } catch { Log "Icon icon$n.png download failed: $($_.Exception.Message)" }
   }
-  foreach ($f in 'gm-shim.js', 'background.js', 'popup.html', 'popup.js', 'manifest.json') {
+  foreach ($f in 'gm-shim.js', 'background.js', 'popup.html', 'popup.js', 'filler.js', 'manifest.json') {
     $r = Get-Remote "extension/$f"
     $p = Join-Path $extDir $f
     if ($f -eq 'manifest.json') {
