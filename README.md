@@ -36,6 +36,9 @@ in to SAP, so it can only see and do what that user's own SAP authorisations all
 | `helper/helper.ps1` | Local helper on `127.0.0.1:8765` (PowerShell): runs NAPS2, reports the Windows user and computer |
 | `install.ps1` | Per-user installer: NAPS2, helper, start at sign-in, restart check, extension folder |
 | `build.ps1` | Packs everything into one `dist\Install-SapScan.cmd` |
+| `tools/build-store.mjs` | Builds the Chrome Web Store package `dist/store/browser-tools-<version>.zip` |
+| `tools/cws-publish.mjs`, `.github/workflows/publish.yml` | Upload a new version to the Chrome Web Store automatically |
+| `store/listing.md`, `PRIVACY.md` | Store listing text and the privacy policy |
 
 ## Install on a PC
 
@@ -51,6 +54,34 @@ in to SAP, so it can only see and do what that user's own SAP authorisations all
 
 Check a PC at `http://127.0.0.1:8765/version`.
 
+### From the Chrome Web Store instead
+
+When the extension is published on the Chrome Web Store (name: *Browser Tools for S/4HANA*), run the
+installer with the store item's ID. It then makes no unpacked folder, and the helper gives its scan
+token only to that extension:
+
+`powershell -ExecutionPolicy Bypass -File .\install.ps1 -StoreExtensionId <32-letter id>`
+
+The store page opens; click **Add to Chrome**. Chrome updates the extension by itself. The helper is still
+needed for the scanner and the user ID stamp; the return filler and the PDF mailer work without it.
+
+## Publishing to the Chrome Web Store
+
+1. `node tools/build-store.mjs` builds the package. Upload the first version by hand in the
+   [Developer Dashboard](https://chrome.google.com/webstore/devconsole/) and fill the listing from
+   `store/listing.md`. Choose **Unlisted** visibility.
+2. For automatic uploads, create an OAuth client (Google Cloud: enable the *Chrome Web Store API*,
+   OAuth consent screen *External* with yourself as a test user, client type *Web application*, redirect
+   URI `https://developers.google.com/oauthplayground`). In the OAuth Playground, use your own client,
+   authorise the scope `https://www.googleapis.com/auth/chromewebstore` with the account that owns the
+   item, and exchange the code for a refresh token.
+3. In this repository's *Settings > Secrets and variables > Actions*, add `CWS_CLIENT_ID`,
+   `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN`, `CWS_PUBLISHER_ID` (Dashboard > Account > Publisher
+   settings) and `CWS_ITEM_ID` (the 32-letter ID of the item).
+4. To release: raise `version` in `extension/manifest.json`, commit, then
+   `git tag v<version> && git push origin v<version>`. The workflow builds the package, uploads it and
+   submits it for review. Once Google approves it, Chrome updates every PC by itself.
+
 ## Auto-update (optional)
 
 Off by default. To have every PC update itself from your own copy of this repository, set
@@ -61,6 +92,9 @@ read-only GitHub token. The helper then checks hourly and updates itself and the
 
 - The helper listens on `127.0.0.1` only, and scans need the per-PC `X-Scan-Token`, so other web pages
   cannot start a scan.
+- The store package contains no token. Its background asks the helper's `/token`, which answers only
+  requests whose `Origin` is a browser extension (web pages cannot set that), and with
+  `-StoreExtensionId` only that one extension. The token never enters the SAP page.
 - The extension runs only on `*.s4hana.cloud.sap`, `*.s4hana.ondemand.com`, Outlook on the web and
   `127.0.0.1`.
 - Never commit `scan-token.txt`, `updater-token.txt` or a built `dist\Install-SapScan.cmd`: the built
@@ -68,8 +102,9 @@ read-only GitHub token. The helper then checks hourly and updates itself and the
 
 ## Limits
 
-- Unpacked extensions need Developer mode, which company policy can block. An unlisted Chrome Web Store
-  listing or a policy-installed extension avoids that.
+- Unpacked extensions need Developer mode, which company policy can block. The Chrome Web Store version
+  avoids that; IT can also force-install it by its ID through Chrome policy.
+- Every store update goes through Google's review, usually a few days.
 - SAP screens change between releases. Field and button detection is by on-screen labels and may need
   adjusting for your system.
 - The helper launcher uses VBScript, which Microsoft plans to remove from a future Windows version.

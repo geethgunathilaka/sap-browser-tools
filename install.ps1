@@ -1,11 +1,14 @@
 # Installs the scan helper for the CURRENT user (no admin needed except to install NAPS2 itself).
 #   powershell -ExecutionPolicy Bypass -File .\install.ps1 [-Driver wia|twain] [-Source feeder|glass] [-Uninstall]
+#   With the Chrome Web Store extension: add -StoreExtensionId <32-letter id> (no unpacked folder is made,
+#   and the helper gives its scan token only to that extension).
 param(
   [ValidateSet('wia','twain')] [string]$Driver = 'wia',
   [ValidateSet('feeder','glass')] [string]$Source = 'feeder',
   [int]$Dpi = 200,
   [ValidateSet('gray','color','bw')] [string]$BitDepth = 'gray',
   [int]$Port = 8765,
+  [string]$StoreExtensionId = '',
   [switch]$OpenTampermonkey,
   [switch]$Uninstall
 )
@@ -75,8 +78,12 @@ New-Item -ItemType Directory -Force $dest | Out-Null
 if ($HelperB64) { [IO.File]::WriteAllBytes((Join-Path $dest 'helper.ps1'), [Convert]::FromBase64String($HelperB64)) }
 else { Copy-Item (Join-Path $PSScriptRoot 'helper\helper.ps1') $dest -Force }
 $cfgPath = Join-Path $dest 'config.json'
-$token = $null
-if (Test-Path $cfgPath) { try { $token = (Get-Content $cfgPath -Raw | ConvertFrom-Json).token } catch {} }
+$token = $null; $extIds = @()
+if (Test-Path $cfgPath) { try { $old = Get-Content $cfgPath -Raw | ConvertFrom-Json; $token = $old.token; $extIds = @($old.extensionIds | Where-Object { $_ }) } catch {} }
+if ($StoreExtensionId) {
+  if ($StoreExtensionId -notmatch '^[a-p]{32}$') { throw "-StoreExtensionId must be the 32-letter extension id (letters a-p)." }
+  $extIds = @($StoreExtensionId)
+}
 if (-not $token) {
   $bytes = New-Object byte[] 24
   [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
@@ -90,6 +97,8 @@ if ($FixedScanToken) { $token = $FixedScanToken }
   # Auto-update is off: set updateRepo to 'owner/repo' (and pass -UpdateToken) to update from your own copy.
   updateRepo = ''; updatePath = ''; updateBranch = 'main'
   updateToken = $(if ($UpdateToken) { $UpdateToken } else { '' }); updateEveryMinutes = 60
+  # Extensions allowed to fetch the scan token from /token (empty = any extension).
+  extensionIds = $extIds
 } | ConvertTo-Json | Set-Content $cfgPath -Encoding ascii
 # Only this user may read the token
 icacls $cfgPath /inheritance:r /grant:r "$($env:USERNAME):(M)" "SYSTEM:(F)" "Administrators:(F)" | Out-Null
@@ -123,6 +132,17 @@ try { Set-Clipboard -Value $usSrc; $clip = 'The userscript is COPIED TO YOUR CLI
 
 # 5. Our own browser extension (alternative to Tampermonkey): unpacked folder, token already inside
 $extDir = Join-Path $dest 'extension'
+if ($StoreExtensionId) {
+  # Store install: Chrome installs and updates the extension; no unpacked folder (the helper updates nothing).
+  if (Test-Path $extDir) { Remove-Item $extDir -Recurse -Force }
+  $storeUrl = "https://chromewebstore.google.com/detail/$StoreExtensionId"
+  Write-Host "`n=== LAST STEP (once) ===" -ForegroundColor Yellow
+  Write-Host "Install the extension from the Chrome Web Store (the page opens for you):"
+  Write-Host "   $storeUrl" -ForegroundColor Cyan
+  Write-Host "Then refresh any open SAP tab."
+  Start-Process $storeUrl
+  return
+}
 New-Item -ItemType Directory -Force $extDir | Out-Null
 if ($ExtZipB64) {
   $zip = Join-Path $env:TEMP 'sapscan-ext.zip'

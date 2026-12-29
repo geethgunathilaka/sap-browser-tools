@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         SAP S/4HANA – scan & attach, and stamp who saved
 // @namespace    factory-it
-// @version      0.6.1
+// @version      0.6.2
 // @description  Click Upload -> scan with the local helper -> attach the PDF. On Save, stamp user|computer|time in the Reference.
 // @updateURL    http://127.0.0.1:8765/userscript.user.js
 // @downloadURL  http://127.0.0.1:8765/userscript.user.js
@@ -130,13 +130,15 @@
 
   // Returns {blob} or {error, message}
   async function scan() {
-    const token = getToken(false);
-    if (!token) return { error: 'no_token', message: 'No scan token set.' };
+    // Inside the extension with no built-in token, the extension's background adds it.
+    const inExt = typeof window.SAP_TOOLS_EXTENSION !== 'undefined' && !PRESET_TOKEN;
+    const token = inExt ? '' : getToken(false);
+    if (!token && !inExt) return { error: 'no_token', message: 'No scan token set.' };
     let r;
     try {
       r = await gm({
         method: 'GET', url: CONFIG.helperUrl + '/scan', responseType: 'arraybuffer',
-        headers: { 'X-Scan-Token': token }, timeout: CONFIG.scanTimeoutMs
+        headers: token ? { 'X-Scan-Token': token } : {}, timeout: CONFIG.scanTimeoutMs
       });
     } catch (e) {
       return { error: 'helper', message: e.message === 'timeout' ? 'The scan timed out.' : 'Could not reach the scan helper.' };
@@ -144,6 +146,7 @@
     if (r.status === 200) return { blob: new Blob([r.response], { type: 'application/pdf' }) };
     let j = {};
     try { j = JSON.parse(new TextDecoder().decode(r.response)); } catch (e) {}
+    if (r.status === 401 && inExt) return { error: 'bad_token', message: 'The scan helper did not accept this extension. Run the installer again on this PC.' };
     if (r.status === 401) { GM_setValue('scanToken', ''); return { error: 'bad_token', message: 'Wrong scan token. You will be asked again on the next scan.' }; }
     return { error: j.error || 'failed', message: j.message || ('Scan failed (HTTP ' + r.status + ').') };
   }

@@ -1,5 +1,6 @@
 // Provides the few Tampermonkey functions the userscript uses, so the same script runs as an extension.
 (() => {
+  window.SAP_TOOLS_EXTENSION = true; // the background adds the scan token; no token is kept in the page
   window.GM_xmlhttpRequest = (o) => {
     chrome.runtime.sendMessage({
       type: 'gm-fetch', url: o.url, method: o.method || 'GET', headers: o.headers || {},

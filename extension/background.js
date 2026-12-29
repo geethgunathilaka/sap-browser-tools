@@ -1,4 +1,15 @@
 // Talks to the local helper on behalf of the page script. Only 127.0.0.1 is allowed.
+// A store install has no token in its files: the background gets it from the helper's /token
+// (answered only to extensions) and keeps it out of the SAP page.
+let helperToken = null;
+async function getHelperToken(origin, fresh) {
+  if (helperToken && !fresh) return helperToken;
+  try {
+    const r = await fetch(origin + '/token', { cache: 'no-store' });
+    helperToken = r.ok ? ((await r.json()).token || null) : null;
+  } catch (e) { helperToken = null; }
+  return helperToken;
+}
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || msg.type !== 'gm-fetch') return false;
   (async () => {
@@ -8,8 +19,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       const ctl = new AbortController();
       const timer = msg.timeout ? setTimeout(() => ctl.abort(), msg.timeout) : null;
       let r;
+      const headers = Object.assign({}, msg.headers || {});
+      const needsToken = u.pathname === '/scan' && !headers['X-Scan-Token'];
+      if (needsToken) { const t = await getHelperToken(u.origin, false); if (t) headers['X-Scan-Token'] = t; }
       try {
-        r = await fetch(msg.url, { method: msg.method || 'GET', headers: msg.headers || {}, signal: ctl.signal, cache: 'no-store' });
+        r = await fetch(msg.url, { method: msg.method || 'GET', headers, signal: ctl.signal, cache: 'no-store' });
+        if (needsToken && r.status === 401) {
+          const t = await getHelperToken(u.origin, true);
+          if (t) { headers['X-Scan-Token'] = t; r = await fetch(msg.url, { method: msg.method || 'GET', headers, signal: ctl.signal, cache: 'no-store' }); }
+        }
       } finally { if (timer) clearTimeout(timer); }
       const buf = new Uint8Array(await r.arrayBuffer());
       let bin = '';
@@ -49,6 +67,7 @@ chrome.runtime.onInstalled.addListener(noteLoaded);
 
 async function checkForUpdate() {
   if (!chrome.storage || !chrome.tabs) return;
+  if (chrome.runtime.getManifest().update_url) return; // installed from the Chrome Web Store: Chrome updates it
   // Without permission to see SAP tabs we cannot tell whether one is open: never reload then.
   const granted = chrome.runtime.getManifest().host_permissions || [];
   const urls = SAP_URLS.filter(u => granted.includes(u));

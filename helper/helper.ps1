@@ -214,7 +214,7 @@ while ($listener.IsListening) {
     $req = $ctx.Request; $res = $ctx.Response
     $path = $req.Url.AbsolutePath
     # The userscript contains the token: never send CORS headers for it, so web pages cannot read it.
-    if ($path -ne '/userscript.user.js') {
+    if ($path -ne '/userscript.user.js' -and $path -ne '/token') {
       $res.Headers['Access-Control-Allow-Origin'] = '*'
       $res.Headers['Access-Control-Allow-Headers'] = 'X-Scan-Token'
     }
@@ -264,6 +264,21 @@ while ($listener.IsListening) {
       if ($m.Length -gt 2000) { $m = $m.Substring(0, 2000) }
       Log ("page: " + ($m -replace '[\r\n]+', ' '))
       $res.StatusCode = 204
+      continue
+    }
+
+    # The Chrome Web Store extension has no token inside it: its background asks for it here.
+    # Browsers always set Origin themselves, so a web page cannot pose as an extension. If config.json
+    # lists extensionIds (the installer's -StoreExtensionId), only those extensions are answered.
+    if ($path -eq '/token') {
+      $origin = [string]$req.Headers['Origin']
+      $extId = if ($origin -like 'chrome-extension://*') { $origin.Substring(19).TrimEnd('/') } else { '' }
+      $allowed = @($cfg.extensionIds | Where-Object { $_ })
+      if (-not $extId -or ($allowed.Count -and $allowed -notcontains $extId)) {
+        Log "Refused /token (Origin=$origin)"
+        Send-Json $ctx 403 @{ error = 'not_allowed' }; continue
+      }
+      Send-Json $ctx 200 @{ token = [string]$cfg.token }
       continue
     }
 
