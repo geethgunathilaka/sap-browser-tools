@@ -1,0 +1,52 @@
+# Builds the Chrome Web Store package and, when the store secrets are set, uploads it and submits it
+# for review. Runs when a version tag is pushed (git tag v0.7.1 && git push origin v0.7.1) or by hand.
+# Secrets (Settings > Secrets and variables > Actions): CWS_CLIENT_ID, CWS_CLIENT_SECRET,
+# CWS_REFRESH_TOKEN, CWS_PUBLISHER_ID, CWS_ITEM_ID. Without them it only builds the zip.
+name: Chrome Web Store
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  store:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check the tag matches the manifest version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          v=$(node -p "require('./extension/manifest.json').version")
+          if [ "v$v" != "${GITHUB_REF_NAME}" ]; then echo "Tag ${GITHUB_REF_NAME} but manifest says $v"; exit 1; fi
+
+      - name: Build the store package
+        id: build
+        run: node tools/build-store.mjs
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: store-package-${{ steps.build.outputs.version }}
+          path: ${{ steps.build.outputs.zip }}
+
+      - name: Upload to the Chrome Web Store and submit for review
+        env:
+          CWS_CLIENT_ID: ${{ secrets.CWS_CLIENT_ID }}
+          CWS_CLIENT_SECRET: ${{ secrets.CWS_CLIENT_SECRET }}
+          CWS_REFRESH_TOKEN: ${{ secrets.CWS_REFRESH_TOKEN }}
+          CWS_PUBLISHER_ID: ${{ secrets.CWS_PUBLISHER_ID }}
+          CWS_ITEM_ID: ${{ secrets.CWS_ITEM_ID }}
+        run: |
+          if [ -z "$CWS_REFRESH_TOKEN" ] || [ -z "$CWS_ITEM_ID" ]; then
+            echo "Store secrets are not set: built the package only (see the artifact)."
+            exit 0
+          fi
+          node tools/cws-publish.mjs "${{ steps.build.outputs.zip }}"
